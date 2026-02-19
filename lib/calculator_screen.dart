@@ -1,106 +1,188 @@
-import 'package:calculator_15/colors.dart';
 import 'package:flutter/material.dart';
+import 'colors.dart';
 
-class  CalculatorScreen extends StatefulWidget {
-  const  CalculatorScreen({super.key});
+class CalculatorScreen extends StatefulWidget {
+  const CalculatorScreen({super.key});
 
   @override
-  State< CalculatorScreen> createState() => _CalculatorScreenState();
+  State<CalculatorScreen> createState() => _CalculatorScreenState();
 }
 
-class _CalculatorScreenState extends State< CalculatorScreen> {
+class _CalculatorScreenState extends State<CalculatorScreen> {
   String result = '';
-  String firstValue = '0';
-  String secondValue = '0';
+  String firstValue = '';
+  String operation = '';
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child  :  Scaffold(
+      child: Scaffold(
         backgroundColor: AppColors().background,
         body: Column(
           children: [
-            Text(
-              result,
-              style: TextStyle(fontSize: 40, color: Colors.white),
+
+            /// DISPLAY
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              alignment: Alignment.centerRight,
+              child: Text(
+                result.isEmpty ? '0' : result,
+                style: const TextStyle(
+                  fontSize: 48,
+                  color: Colors.white,
+                ),
+              ),
             ),
-            SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 10,
-              children: [
-                buildCalcButton('7', onTap: (){
-                  setState(() {});
-                  if (result =='0'){
-                    result = '';
-                  }
-                  result += '7';
-                }),
-                buildCalcButton('8', onTap: (){
-                  setState(() {
 
-                  });
-                  result += '8';
-                }),
-                buildCalcButton('9', onTap: (){
-                  setState(() {
+            Expanded(
+              child: Column(
+                children: [
 
-                  });
-                  result += '9';
-                }),
-              ],
+                  buildRow(['C', '+/-', '%', '/']),
+                  buildRow(['7', '8', '9', '*']),
+                  buildRow(['4', '5', '6', '-']),
+                  buildRow(['1', '2', '3', '+']),
+                  buildRow(['0', '.', '='], isLastRow: true),
+
+                ],
+              ),
             ),
-            SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 10,
-              children: [
-                buildCalcButton('c', color: AppColors().grey, onTap: (){
-                  firstValue = result;
-                  result = '';
-                  firstValue = '0';
-                  secondValue = '0';
-                  setState(() {
-
-                  });
-                }),
-                buildCalcButton('+', color: AppColors().orange, onTap: (){
-                  firstValue = result;
-                  result = '';
-                }),
-                buildCalcButton('=', color: AppColors().orange, onTap: (){
-                  secondValue = result;
-                  final resultV = int.parse(firstValue) + int.parse(secondValue);
-                  result = resultV.toString();
-                  setState(() {
-
-                  });
-                }),
-
-              ],
-            )
           ],
         ),
       ),
     );
   }
 
-  Widget buildCalcButton(String text, {Color? color, Function()? onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
+  /// ROW BUILDER
+  Widget buildRow(List<String> buttons, {bool isLastRow = false}) {
+    return Expanded(
+      child: Row(
+        children: buttons.map((text) {
 
-                  padding: EdgeInsets.all(30),
-                  decoration: BoxDecoration(
-                    color: color?? AppColors().darkBlue,
-                    borderRadius:
-                      BorderRadius.circular(30),
-                  ),
-                  child: Text(
-                    text,
-                    style: TextStyle(fontSize: 30, color: Colors.white),
-                  ),
-                ),
+          int flex = (isLastRow && text == '0') ? 2 : 1;
+
+          return buildCalcButton(
+            text,
+            flex: flex,
+            gradientColors: _getColor(text),
+            onTap: () => onButtonTap(text),
+          );
+
+        }).toList(),
+      ),
+    );
+  }
+
+  /// BUTTON TAP LOGIC
+  void onButtonTap(String text) {
+    setState(() {
+      if ('0123456789'.contains(text)) {
+        if (result == '0') result = '';
+        result += text;
+      }
+
+      else if (text == '.') {
+        if (!result.contains('.')) result += '.';
+      }
+
+      else if (text == 'C') {
+        result = '';
+        firstValue = '';
+        operation = '';
+      }
+
+      else if (text == '+/-') {
+        if (result.startsWith('-')) {
+          result = result.substring(1);
+        } else {
+          result = '-$result';
+        }
+      }
+
+      else if (text == '%') {
+        final value = double.tryParse(result) ?? 0;
+        result = (value / 100).toString();
+      }
+
+      else if (text == '=') {
+        calculate();
+      }
+
+      else {
+        firstValue = result;
+        result = '';
+        operation = text;
+      }
+    });
+  }
+
+  /// CALCULATION
+  void calculate() {
+    final a = double.tryParse(firstValue) ?? 0;
+    final b = double.tryParse(result) ?? 0;
+    double res = 0;
+
+    switch (operation) {
+      case '+':
+        res = a + b;
+        break;
+      case '-':
+        res = a - b;
+        break;
+      case '*':
+        res = a * b;
+        break;
+      case '/':
+        res = b == 0 ? 0 : a / b;
+        break;
+    }
+
+    result = res.toString();
+    operation = '';
+    firstValue = '';
+  }
+
+  /// COLORS FOR BUTTON TYPES
+  List<Color>? _getColor(String text) {
+    if ('/*-+=/'.contains(text) || text == '=') {
+      return [Colors.orange, Colors.redAccent];
+    }
+    if (text == 'C') {
+      return [AppColors().orange, Colors.deepOrange];
+    }
+    return null;
+  }
+
+  /// BUTTON WIDGET
+  Widget buildCalcButton(
+      String text, {
+        List<Color>? gradientColors,
+        Function()? onTap,
+        int flex = 1,
+      }) {
+    return Expanded(
+      flex: flex,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: gradientColors ??
+                    [AppColors().firstGrad, AppColors().secondGrad],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 26, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
